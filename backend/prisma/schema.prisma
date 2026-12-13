@@ -1,0 +1,176 @@
+// Shruti data model. Mirrors the frontend catalogue types in
+// frontend/src/data/library.ts so serializers can stay thin.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  LISTENER
+  STAFF
+}
+
+enum BookStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AccessTier {
+  OPEN
+  SCHOLAR
+  PATRON
+}
+
+enum CoverVariant {
+  CASTE
+  SPEECHES
+  VISA
+  ATHEIST
+  CUSTOM
+}
+
+enum CoverTheme {
+  VIOLET
+  CREAM
+  INK
+  PERIWINKLE
+}
+
+enum SubscriptionPlan {
+  SCHOLAR_MONTHLY
+  SCHOLAR_YEARLY
+  PATRON_YEARLY
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  FAILED
+  PAST_DUE
+  CANCELED
+  EXPIRED
+  REFUNDED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(LISTENER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  savedWorks    SavedWork[]
+  progress      Progress[]
+  subscriptions Subscription[]
+  entitlements  Entitlement[]
+}
+
+model Book {
+  id           String       @id
+  title        String
+  shortTitle   String
+  author       String
+  year         String       @default("")
+  category     String
+  blurb        String       @default("")
+  narrator     String?
+  duration     String?
+  access       AccessTier   @default(OPEN)
+  status       BookStatus   @default(DRAFT)
+  coverVariant CoverVariant @default(CUSTOM)
+  coverTheme   CoverTheme   @default(VIOLET)
+  hasAudio     Boolean      @default(false)
+  addedAt      DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  chapters  Chapter[]
+  savedBy   SavedWork[]
+  progress  Progress[]
+
+  @@index([status])
+  @@index([category])
+}
+
+model Chapter {
+  id          String  @id
+  bookId      String
+  number      Int
+  title       String
+  durationSec Int     @default(0)
+  isPreview   Boolean @default(false)
+  audioKey    String?
+
+  book     Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  progress Progress[]
+
+  @@unique([bookId, number])
+  @@index([bookId])
+}
+
+model SavedWork {
+  userId    String
+  bookId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
+  @@index([bookId])
+}
+
+model Progress {
+  userId      String
+  bookId      String
+  chapterId   String
+  positionSec Float
+  updatedAt   DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book    Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
+  @@index([chapterId])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  plan               SubscriptionPlan
+  status             SubscriptionStatus @default(PENDING)
+  provider           String             @default("razorpay")
+  providerCustomerId String?
+  providerSubId      String?            @unique
+  providerOrderId    String?            @unique
+  providerPaymentId  String?            @unique
+  amountPaise        Int                @default(0)
+  currency           String             @default("INR")
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, currentPeriodEnd])
+}
+
+model Entitlement {
+  userId    String
+  tier      AccessTier
+  source    String     @default("subscription")
+  expiresAt DateTime?
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tier])
+}
