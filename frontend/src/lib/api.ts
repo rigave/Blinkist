@@ -2,7 +2,9 @@ import type { Chapter, LibraryBook } from '../data/library'
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 const TOKEN_KEY = 'shruti.token'
-const REQUEST_TIMEOUT_MS = 15_000
+// Render's free tier spins down after 15 minutes idle and can take 50s+ to wake,
+// so the first request after a sleep needs a much longer budget than a warm API.
+const REQUEST_TIMEOUT_MS = 60_000
 
 /** True when a backend URL is configured; the prototype stays local otherwise. */
 export const apiEnabled = API_URL.length > 0

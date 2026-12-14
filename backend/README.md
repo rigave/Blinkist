@@ -31,7 +31,7 @@ Express + Prisma backend for the Shruti listening archive. It matches the fronte
    | `DATABASE_URL` | PostgreSQL connection string (`?sslmode=require` for Neon) |
    | `JWT_SECRET` | Long random string; at least 16 characters |
    | `PORT` | API port, default `4000` |
-   | `CLIENT_ORIGIN` | Allowed web origin(s), comma-separated |
+   | `CLIENT_ORIGIN` | Allowed web origin(s), comma-separated; trailing slashes are ignored |
    | `SEED_STAFF_EMAIL` | Staff login created by the seed |
    | `SEED_STAFF_PASSWORD` | Password for that staff login |
    | `RAZORPAY_KEY_ID` | Razorpay key id; checkout stays disabled without it |

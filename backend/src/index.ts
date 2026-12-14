@@ -14,6 +14,12 @@ const app = express()
 app.disable('x-powered-by')
 app.set('trust proxy', 1)
 
+// Browsers send origins without a trailing slash; normalize configured values
+// so `https://app.vercel.app/` and `https://app.vercel.app` both work.
+const allowedOrigins = env.CLIENT_ORIGIN.split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+
 app.use(
   helmet({
     // The API only serves JSON; the web app is hosted separately on Vercel.
@@ -23,7 +29,7 @@ app.use(
 )
 app.use(
   cors({
-    origin: env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()),
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type', 'Accept', 'X-Razorpay-Signature'],
     maxAge: 86400,
