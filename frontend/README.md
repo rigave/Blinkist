@@ -69,11 +69,11 @@ npm run preview
 
 The API lives in `../backend` (Express + Prisma + PostgreSQL + Razorpay). Copy `.env.example` to `.env.local` and set `VITE_API_URL=http://localhost:4000`, then run `npm run dev` alongside the API. Shared shapes live in `src/lib/api.ts`.
 
-Implemented against the API: email/password auth and registration, session restore, password changes, staff role gating, catalogue reads and CRUD, analytics, saved works and progress sync, and Razorpay checkout with signature verification.
+Implemented against the API: email/password auth and registration, session restore, password changes, staff role gating, catalogue reads and CRUD, analytics, saved works and progress sync, Razorpay checkout with signature verification, and per-chapter audio upload to Cloudflare R2 with gated signed playback.
 
 Still pending:
 
-- Cloudflare R2 uploads and signed audio URLs (the editor's audio picker is a preview only, and every work streams the bundled 15-second sample)
+- Bucket credentials: uploads answer `503` until `R2_*` is set on the API, and works without narration still stream the bundled 15-second sample
 - A production Razorpay account and webhook registration
 - Deploying the API to Render and the frontend to Vercel
 

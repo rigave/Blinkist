@@ -5,9 +5,11 @@ import { env } from './env.js'
 import { errorHandler, notFound } from './http.js'
 import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
+import { catalogueAudioRoutes, libraryAudioRoutes } from './routes/audio.js'
 import { billingRoutes } from './routes/billing.js'
 import { catalogueRoutes } from './routes/catalogue.js'
 import { libraryRoutes } from './routes/library.js'
+import { uploadRoutes } from './routes/uploads.js'
 
 const app = express()
 
@@ -51,8 +53,11 @@ app.get('/health', (_req, res) => {
 
 app.use('/auth', authRoutes)
 app.use('/billing', billingRoutes)
+app.use('/catalogue', catalogueAudioRoutes)
 app.use('/catalogue', catalogueRoutes)
+app.use('/library', libraryAudioRoutes)
 app.use('/library', libraryRoutes)
+app.use('/admin/uploads', uploadRoutes)
 app.use('/admin', adminRoutes)
 
 app.use(notFound)

@@ -1,10 +1,9 @@
-import { type FormEvent, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
   Check,
-  FileAudio,
   Headphones,
   ImagePlus,
   LoaderCircle,
@@ -16,7 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useLibrary, type BookDraft } from '../../context/LibraryContext'
-import { apiEnabled, ApiError } from '../../lib/api'
+import { api, apiEnabled, ApiError, audioContentTypeFor, uploadAudioFile } from '../../lib/api'
 import { Cover } from '../../components/Cover'
 import {
   accessTiers,
@@ -38,6 +37,10 @@ type ChapterDraft = {
   title: string
   minutes: string
   isPreview: boolean
+  audioKey: string
+  audioName: string
+  uploadPct: number | null
+  uploadError: string
 }
 
 const accessCopy: Record<AccessTier, string> = {
@@ -105,9 +108,24 @@ function BookEditorForm() {
         title: chapter.title,
         minutes: chapter.durationSec ? String(Math.round(chapter.durationSec / 60)) : '',
         isPreview: Boolean(chapter.isPreview),
+        audioKey: chapter.audioKey ?? '',
+        audioName: '',
+        uploadPct: null,
+        uploadError: '',
       }))
     }
-    return [{ key: 'chapter-1', title: 'Chapter one', minutes: '', isPreview: true }]
+    return [
+      {
+        key: 'chapter-1',
+        title: 'Chapter one',
+        minutes: '',
+        isPreview: true,
+        audioKey: '',
+        audioName: '',
+        uploadPct: null,
+        uploadError: '',
+      },
+    ]
   })
   const chapterSeed = useRef(1)
   const [blurb, setBlurb] = useState(editing?.blurb ?? '')
@@ -117,11 +135,84 @@ function BookEditorForm() {
   const [status, setStatus] = useState<BookStatus>(editing?.status ?? 'Draft')
   const [theme, setTheme] = useState<CoverTheme>(editing?.coverTheme ?? 'violet')
   const [variant, setVariant] = useState<CoverVariant>(editing?.variant ?? 'custom')
-  const [audioName, setAudioName] = useState<string>('')
   const [hasAudio, setHasAudio] = useState(editing?.hasAudio ?? false)
+  const [storageReady, setStorageReady] = useState<boolean | null>(null)
+  const [storageMaxMb, setStorageMaxMb] = useState(200)
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+
+  const uploadEnabled = apiEnabled && storageReady !== false
+
+  useEffect(() => {
+    if (!apiEnabled) {
+      setStorageReady(false)
+      return
+    }
+    let alive = true
+    api.uploads
+      .status()
+      .then((status) => {
+        if (!alive) return
+        setStorageReady(status.configured)
+        setStorageMaxMb(Math.round(status.maxBytes / (1024 * 1024)))
+      })
+      .catch(() => {
+        if (alive) setStorageReady(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const patchChapter = (rowKey: string, patch: Partial<ChapterDraft>) => {
+    setChapterDrafts((rows) => rows.map((row) => (row.key === rowKey ? { ...row, ...patch } : row)))
+  }
+
+  const uploadChapterAudio = async (row: ChapterDraft, file: File) => {
+    const contentType = audioContentTypeFor(file.name)
+    if (!contentType) {
+      patchChapter(row.key, { uploadError: 'Use an MP3, M4A, AAC, WAV, OGG or WebM file.' })
+      return
+    }
+    if (file.size > storageMaxMb * 1024 * 1024) {
+      patchChapter(row.key, { uploadError: `Keep chapter audio under ${storageMaxMb} MB.` })
+      return
+    }
+
+    const previous = row.audioKey
+    patchChapter(row.key, { uploadPct: 0, uploadError: '', audioName: file.name })
+
+    try {
+      const ticket = await api.uploads.ticket({
+        fileName: file.name,
+        contentType,
+        size: file.size,
+        bookId: editing?.id ?? (slugify(title) || undefined),
+      })
+      await uploadAudioFile(ticket, file, contentType, (percent) =>
+        patchChapter(row.key, { uploadPct: percent }),
+      )
+      patchChapter(row.key, { audioKey: ticket.key, uploadPct: null, uploadError: '' })
+      if (previous && previous !== ticket.key) {
+        void api.uploads.remove(previous).catch(() => undefined)
+      }
+      setHasAudio(true)
+    } catch (caught) {
+      patchChapter(row.key, {
+        uploadPct: null,
+        uploadError: caught instanceof ApiError ? caught.message : 'The audio upload failed.',
+      })
+    }
+  }
+
+  const removeChapterAudio = (row: ChapterDraft) => {
+    if (row.audioKey) void api.uploads.remove(row.audioKey).catch(() => undefined)
+    patchChapter(row.key, { audioKey: '', audioName: '', uploadError: '' })
+    setHasAudio(chapterDrafts.some((item) => item.key !== row.key && Boolean(item.audioKey)))
+  }
+
+  const uploading = chapterDrafts.some((row) => row.uploadPct !== null)
 
   const isCustomCover = variant === 'custom'
   const resolvedCategory =
@@ -155,6 +246,7 @@ function BookEditorForm() {
       title: row.title.trim(),
       durationSec: Math.max(0, Math.round(Number(row.minutes) || 0) * 60),
       isPreview: row.isPreview,
+      ...(row.audioKey ? { audioKey: row.audioKey } : {}),
     }))
 
     const draft: BookDraft = {
@@ -172,7 +264,7 @@ function BookEditorForm() {
       status: nextStatus,
       coverTheme: theme,
       variant,
-      hasAudio: hasAudio || Boolean(audioName),
+      hasAudio: hasAudio || chapterDrafts.some((row) => Boolean(row.audioKey)),
       addedAt: editing?.addedAt,
     }
 
@@ -465,6 +557,10 @@ function BookEditorForm() {
                         title: `Chapter ${rows.length + 1}`,
                         minutes: '',
                         isPreview: rows.length < PREVIEW_CHAPTERS,
+                        audioKey: '',
+                        audioName: '',
+                        uploadPct: null,
+                        uploadError: '',
                       },
                     ])
                   }}
@@ -479,56 +575,67 @@ function BookEditorForm() {
               </div>
 
               <div className="admin-field admin-field--wide">
-                <span>Audio</span>
-                <label className={`admin-dropzone ${hasAudio || audioName ? 'admin-dropzone--ready' : ''}`}>
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0]
-                      if (!file) return
-                      setAudioName(file.name)
-                      setHasAudio(true)
-                    }}
-                  />
-                  <span className="admin-dropzone__icon" aria-hidden="true">
-                    {hasAudio || audioName ? (
-                      <FileAudio size={22} strokeWidth={1.8} />
-                    ) : (
-                      <UploadCloud size={22} strokeWidth={1.8} />
-                    )}
-                  </span>
-                  <span className="admin-dropzone__body">
-                    <strong>{audioName || (hasAudio ? 'Audio attached' : 'Upload the chapter audio')}</strong>
-                    <small>
-                      {audioName
-                        ? 'Kept for this preview only. Audio upload is still pending an R2 connection.'
-                        : 'MP3 or M4A, one file per chapter. Cloudflare R2 upload is not connected yet.'}
-                    </small>
-                  </span>
-                  {audioName && (
-                    <span
-                      className="admin-dropzone__clear"
-                      role="button"
-                      tabIndex={0}
-                      aria-label="Remove selected audio"
-                      onClick={(event) => {
-                        event.preventDefault()
-                        setAudioName('')
-                        setHasAudio(false)
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          setAudioName('')
-                          setHasAudio(false)
-                        }
-                      }}
-                    >
-                      <X size={15} strokeWidth={2} aria-hidden="true" />
-                    </span>
-                  )}
-                </label>
+                <span>Chapter audio</span>
+                <ul className="admin-audio-list">
+                  {chapterDrafts.map((row, index) => {
+                    const ready = Boolean(row.audioKey)
+                    return (
+                      <li key={row.key} className={`admin-audio-row ${ready ? 'admin-audio-row--ready' : ''}`}>
+                        <span className="admin-audio-row__number">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="admin-audio-row__body">
+                          <strong>{row.title || `Chapter ${index + 1}`}</strong>
+                          <small>
+                            {row.uploadPct !== null
+                              ? `Uploading ${row.uploadPct}%`
+                              : ready
+                                ? row.audioName || 'Audio attached'
+                                : 'No audio yet'}
+                          </small>
+                        </span>
+                        <label
+                          className={`admin-audio-row__pick ${
+                            !uploadEnabled || row.uploadPct !== null ? 'admin-audio-row__pick--off' : ''
+                          }`}
+                        >
+                          <input
+                            type="file"
+                            accept=".mp3,.m4a,.aac,.wav,.ogg,.webm,audio/*"
+                            disabled={!uploadEnabled || row.uploadPct !== null}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              event.target.value = ''
+                              if (file) void uploadChapterAudio(row, file)
+                            }}
+                          />
+                          {row.uploadPct !== null ? (
+                            <LoaderCircle className="spin" size={14} strokeWidth={2} aria-hidden="true" />
+                          ) : (
+                            <UploadCloud size={14} strokeWidth={2} aria-hidden="true" />
+                          )}
+                          {ready ? 'Replace' : 'Upload'}
+                        </label>
+                        {ready && (
+                          <button
+                            type="button"
+                            className="admin-audio-row__remove"
+                            aria-label={`Remove audio for chapter ${index + 1}`}
+                            onClick={() => removeChapterAudio(row)}
+                          >
+                            <X size={14} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        )}
+                        {row.uploadError && <small className="admin-audio-row__error">{row.uploadError}</small>}
+                      </li>
+                    )
+                  })}
+                </ul>
+                <small className="admin-hint">
+                  {!apiEnabled
+                    ? 'Set VITE_API_URL to upload narration to Cloudflare R2.'
+                    : storageReady === false
+                      ? 'Audio storage is not connected yet. Add the R2 settings on the server to enable uploads.'
+                      : `MP3, M4A, AAC, WAV or OGG up to ${storageMaxMb} MB per chapter. Files go straight to Cloudflare R2; the API only stores the key.`}
+                </small>
               </div>
             </div>
           </section>
@@ -608,7 +715,7 @@ function BookEditorForm() {
             </p>
             <div className="admin-preview__audio">
               <Headphones size={15} strokeWidth={2} aria-hidden="true" />
-              {hasAudio || audioName ? 'Audio attached' : 'No audio yet'}
+              {hasAudio || chapterDrafts.some((row) => row.audioKey) ? 'Audio attached' : 'No audio yet'}
             </div>
           </div>
 
@@ -619,19 +726,27 @@ function BookEditorForm() {
                 {saveError}
               </p>
             )}
-            <button className="button button--primary admin-save" type="submit" disabled={saving}>
+            <button className="button button--primary admin-save" type="submit" disabled={saving || uploading}>
               {saving ? (
                 <LoaderCircle className="spin" size={17} strokeWidth={2} aria-hidden="true" />
               ) : (
                 <Save size={17} strokeWidth={2} aria-hidden="true" />
               )}
-              {saving ? 'Saving…' : isEdit ? 'Save changes' : status === 'Published' ? 'Publish work' : 'Save work'}
+              {uploading
+                ? 'Uploading audio…'
+                : saving
+                  ? 'Saving…'
+                  : isEdit
+                    ? 'Save changes'
+                    : status === 'Published'
+                      ? 'Publish work'
+                      : 'Save work'}
             </button>
             {!isEdit && (
               <button
                 className="button button--outline admin-save"
                 type="button"
-                disabled={saving}
+                disabled={saving || uploading}
                 onClick={() => {
                   setStatus('Draft')
                   void submit('Draft')
@@ -648,7 +763,9 @@ function BookEditorForm() {
           <p className="admin-preview__note">
             <Sparkles size={14} strokeWidth={1.9} aria-hidden="true" />
             {apiEnabled
-              ? 'Saved to the archive API. Audio storage is still pending an R2 connection.'
+              ? storageReady
+                ? 'Saved to the archive API. Chapter audio uploads to Cloudflare R2.'
+                : 'Saved to the archive API. Add the R2 settings on the server to upload audio.'
               : 'Saved to this browser for now. Set VITE_API_URL to write to the archive API.'}
           </p>
         </aside>

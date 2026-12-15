@@ -1738,6 +1738,14 @@ body.app-menu-open {
   color: var(--color-slate-deep);
 }
 
+.book-note--error {
+  color: #8c2d22;
+}
+
+.book-note--error svg {
+  color: #8c2d22;
+}
+
 .book-player {
   margin-top: 2rem;
   padding: 1.15rem 1.3rem;

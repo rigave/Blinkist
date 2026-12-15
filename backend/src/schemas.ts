@@ -59,6 +59,13 @@ export const bookInputSchema = z.object({
   chapterList: z.array(chapterInputSchema).min(1, 'Add at least one chapter.'),
 })
 
+export const audioUploadSchema = z.object({
+  fileName: z.string().trim().min(1, 'Choose an audio file.').max(200),
+  contentType: z.string().trim().min(1).max(120),
+  size: z.number().int().positive('The file looks empty.'),
+  bookId: z.string().trim().max(120).optional(),
+})
+
 export const progressSchema = z.object({
   chapterId: z.string().min(1),
   positionSec: z.number().finite().min(0),

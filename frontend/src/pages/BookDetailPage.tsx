@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, Headphones, LockKeyhole, Pause, Play } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Bookmark, Headphones, LockKeyhole, Pause, Play } from 'lucide-react'
+import { resolveChapterAudio, ApiError } from '../lib/api'
 import { useLibrary } from '../context/LibraryContext'
 import { useListening } from '../context/ListeningContext'
 import { useBilling } from '../context/BillingContext'
@@ -38,6 +39,10 @@ export function BookDetailPage() {
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
   const [lockedChapter, setLockedChapter] = useState<Chapter | null>(null)
+  const [isSample, setIsSample] = useState(true)
+  const [chapterDuration, setChapterDuration] = useState(PREVIEW_SECONDS)
+  const [audioError, setAudioError] = useState('')
+  const [resolving, setResolving] = useState(false)
 
   const activeChapter = chapters.find((chapter) => chapter.id === activeChapterId) ?? null
 
@@ -69,7 +74,12 @@ export function BookDetailPage() {
   const resumeChapter = chapters.find(
     (chapter) => chapter.id === resume?.chapterId && canPlay(chapter),
   )
-  const hasResume = Boolean(resumeChapter && resume && resume.positionSec > 0 && resume.positionSec < PREVIEW_SECONDS)
+  const hasResume = Boolean(
+    resumeChapter &&
+      resume &&
+      resume.positionSec > 0 &&
+      (resumeChapter.audioKey || resume.positionSec < PREVIEW_SECONDS),
+  )
 
   const loadChapter = async (chapter: Chapter, startAt = 0) => {
     if (!canPlay(chapter)) {
@@ -82,16 +92,71 @@ export function BookDetailPage() {
     const audio = audioRef.current
     setLockedChapter(null)
     setActiveChapterId(chapter.id)
-    setPosition(startAt)
-    lastCommit.current = Math.floor(startAt)
+    setAudioError('')
+
+    // Chapters with stored audio stream the real recording; anything else keeps
+    // the shared 15-second sample so the archive never dead-ends.
+    let src = PREVIEW_AUDIO
+    let sample = true
+    if (chapter.audioKey) {
+      setResolving(true)
+      try {
+        const playback = await resolveChapterAudio(book.id, chapter.id)
+        if (playback?.url) {
+          src = playback.url
+          sample = false
+        }
+      } catch (caught) {
+        setAudioError(
+          caught instanceof ApiError
+            ? caught.message
+            : 'This chapter could not be loaded. Playing the sample instead.',
+        )
+      } finally {
+        setResolving(false)
+      }
+    }
+
     if (!audio) return
 
-    audio.currentTime = startAt
+    setIsSample(sample)
+    setChapterDuration(sample ? PREVIEW_SECONDS : chapter.durationSec || 0)
+    setPosition(startAt)
+    lastCommit.current = Math.floor(startAt)
+
+    if (audio.getAttribute('src') !== src) {
+      audio.src = src
+      audio.load()
+    }
+
+    if (sample) {
+      audio.currentTime = Math.min(startAt, PREVIEW_SECONDS)
+      try {
+        await audio.play()
+        setPlaying(true)
+      } catch {
+        setPlaying(false)
+      }
+      return
+    }
+
+    await new Promise<void>((resolve) => {
+      if (audio.readyState >= 1) {
+        resolve()
+        return
+      }
+      const settle = () => resolve()
+      audio.addEventListener('loadedmetadata', settle, { once: true })
+      audio.addEventListener('error', settle, { once: true })
+    })
+
     try {
+      audio.currentTime = Math.max(0, startAt)
       await audio.play()
       setPlaying(true)
     } catch {
       setPlaying(false)
+      setAudioError('Playback was blocked by the browser. Press play to start.')
     }
   }
 
@@ -144,7 +209,7 @@ export function BookDetailPage() {
 
   const onTimeUpdate = (event: SyntheticEvent<HTMLAudioElement>) => {
     const audio = event.currentTarget
-    const next = Math.min(audio.currentTime, PREVIEW_SECONDS)
+    const next = isSample ? Math.min(audio.currentTime, PREVIEW_SECONDS) : audio.currentTime
     setPosition(next)
 
     if (activeChapterId) {
@@ -155,7 +220,7 @@ export function BookDetailPage() {
       }
     }
 
-    if (audio.currentTime >= PREVIEW_SECONDS) {
+    if (isSample && audio.currentTime >= PREVIEW_SECONDS) {
       audio.pause()
       audio.currentTime = PREVIEW_SECONDS
       setPlaying(false)
@@ -165,7 +230,8 @@ export function BookDetailPage() {
   const onPause = (event: SyntheticEvent<HTMLAudioElement>) => {
     setPlaying(false)
     if (activeChapterId) {
-      recordProgress(book.id, activeChapterId, Math.min(event.currentTarget.currentTime, PREVIEW_SECONDS))
+      const at = event.currentTarget.currentTime
+      recordProgress(book.id, activeChapterId, isSample ? Math.min(at, PREVIEW_SECONDS) : at)
     }
   }
 
@@ -238,24 +304,31 @@ export function BookDetailPage() {
 
           <p className="book-note">
             <Headphones size={15} strokeWidth={2} aria-hidden="true" />
-            Previews stream a shared 15-second sample. Full chapter audio arrives once the archive’s audio storage is
-            connected.
+            Previews stream a shared 15-second sample. Once a chapter’s narration is uploaded to the archive, members
+            hear the full recording.
           </p>
         </div>
       </div>
 
       {activeChapter && (
-        <section className="book-player" aria-label="Preview player">
+        <section className="book-player" aria-label="Chapter player">
           <div className="book-player__head">
             <div>
-              <p className="book-player__label">Now playing: 15-second sample</p>
+              <p className="book-player__label">
+                {resolving
+                  ? 'Unlocking the recording…'
+                  : isSample
+                    ? 'Now playing: 15-second sample'
+                    : 'Now playing: full chapter'}
+              </p>
               <h2>{activeChapter.title}</h2>
             </div>
             <button
               type="button"
               className="book-player__toggle"
               onClick={togglePlay}
-              aria-label={playing ? 'Pause preview' : 'Play preview'}
+              disabled={resolving}
+              aria-label={playing ? 'Pause chapter' : 'Play chapter'}
             >
               {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
             </button>
@@ -264,17 +337,24 @@ export function BookDetailPage() {
             <input
               type="range"
               min={0}
-              max={PREVIEW_SECONDS}
+              max={isSample ? PREVIEW_SECONDS : Math.max(chapterDuration, 1)}
               step={0.1}
               value={position}
-              aria-label="Preview position"
+              aria-label="Chapter position"
               onChange={(event) => scrub(Number(event.target.value))}
             />
             <span className="book-player__time">
-              {clock(position)} / {clock(PREVIEW_SECONDS)}
+              {clock(position)} / {clock(isSample ? PREVIEW_SECONDS : chapterDuration || activeChapter.durationSec)}
             </span>
           </div>
         </section>
+      )}
+
+      {audioError && (
+        <p className="book-note book-note--error" role="status">
+          <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+          {audioError}
+        </p>
       )}
 
       {lockedChapter && (
@@ -344,7 +424,7 @@ export function BookDetailPage() {
         </ol>
       </section>
 
-      <audio ref={audioRef} src={PREVIEW_AUDIO} preload="metadata" onTimeUpdate={onTimeUpdate} onPause={onPause} />
+      <audio ref={audioRef} preload="metadata" onTimeUpdate={onTimeUpdate} onPause={onPause} />
     </div>
   )
 }

@@ -75,6 +75,36 @@ export type BillingSummary = {
   currency: string
 }
 
+export type AudioPlayback = {
+  url: string
+  expiresIn: number
+  expiresAt: string
+  isPreview: boolean
+}
+
+export type AudioUploadTicket = {
+  uploadUrl: string
+  key: string
+  expiresIn: number
+  maxBytes: number
+  fileName?: string
+}
+
+/** Mirrors the API's accepted types so the picker can name a deterministic mime type. */
+export const audioContentTypes: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  webm: 'audio/webm',
+}
+
+export function audioContentTypeFor(fileName: string) {
+  const extension = fileName.split('.').pop()?.toLowerCase() ?? ''
+  return audioContentTypes[extension] ?? ''
+}
+
 export type BillingOrder = {
   orderId: string
   amount: number
@@ -243,6 +273,23 @@ export const api = {
     reset: async () =>
       (await request<{ books: LibraryBook[] }>('/admin/catalogue/reset', { method: 'POST' })).books,
   },
+  uploads: {
+    status: () => request<{ configured: boolean; maxBytes: number }>('/admin/uploads/status'),
+    ticket: (payload: { fileName: string; contentType: string; size: number; bookId?: string }) =>
+      request<AudioUploadTicket>('/admin/uploads/audio', json('POST', payload)),
+    remove: (key: string) =>
+      request<void>(`/admin/uploads/audio?key=${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  },
+  audio: {
+    chapter: (bookId: string, chapterId: string) =>
+      request<AudioPlayback>(
+        `/library/books/${encodeURIComponent(bookId)}/chapters/${encodeURIComponent(chapterId)}/audio`,
+      ),
+    preview: (bookId: string, chapterId: string) =>
+      request<AudioPlayback>(
+        `/catalogue/books/${encodeURIComponent(bookId)}/chapters/${encodeURIComponent(chapterId)}/audio`,
+      ),
+  },
   library: {
     read: () => request<ListeningSnapshot>('/library'),
     save: (bookId: string) =>
@@ -254,4 +301,46 @@ export const api = {
     clearProgress: (bookId: string) =>
       request<void>(`/library/progress/${encodeURIComponent(bookId)}`, { method: 'DELETE' }),
   },
+}
+
+/**
+ * Sends the file straight to R2 with the presigned PUT. XMLHttpRequest is used
+ * only because fetch cannot report upload progress for a 40 MB chapter.
+ */
+export function uploadAudioFile(
+  ticket: AudioUploadTicket,
+  file: File,
+  contentType: string,
+  onProgress?: (percent: number) => void,
+) {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', ticket.uploadUrl)
+    xhr.setRequestHeader('Content-Type', contentType)
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100)
+        resolve()
+        return
+      }
+      reject(new ApiError(xhr.status, 'Storage rejected the upload. Check the bucket CORS policy.'))
+    }
+    xhr.onerror = () =>
+      reject(new ApiError(0, 'The audio upload failed. Check the bucket CORS policy and try again.'))
+
+    xhr.send(file)
+  })
+}
+
+/** Signed playback URL for a chapter: member route when signed in, public preview otherwise. */
+export function resolveChapterAudio(bookId: string, chapterId: string) {
+  if (!apiEnabled) return Promise.resolve<AudioPlayback | null>(null)
+  return getToken() ? api.audio.chapter(bookId, chapterId) : api.audio.preview(bookId, chapterId)
 }

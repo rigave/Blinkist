@@ -7,7 +7,7 @@ History, worth hearing. A full-stack audiobook prototype for speeches, memoirs a
 | Folder | What it is |
 | --- | --- |
 | [`frontend/`](frontend/) | React 19 + TypeScript + Vite listener app and staff console |
-| [`backend/`](backend/) | Express + Prisma + PostgreSQL API with email/password auth |
+| [`backend/`](backend/) | Express + Prisma + PostgreSQL API with email/password auth, Razorpay billing and Cloudflare R2 chapter audio |
 
 ## Run both
 

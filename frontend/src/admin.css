@@ -886,6 +886,113 @@
   line-height: 1.5;
 }
 
+/* Per-chapter audio uploads */
+
+.admin-audio-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-audio-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--color-graphite) 14%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+}
+
+.admin-audio-row--ready {
+  border-color: color-mix(in srgb, var(--color-slate) 45%, transparent);
+  background: color-mix(in srgb, var(--color-slate) 6%, var(--color-white));
+}
+
+.admin-audio-row__number {
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-faint);
+}
+
+.admin-audio-row__body {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.admin-audio-row__body strong {
+  overflow: hidden;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-audio-row__body small {
+  font-size: 0.68rem;
+  color: var(--color-ink-faint);
+}
+
+.admin-audio-row__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--color-graphite) 24%, transparent);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.admin-audio-row__pick:hover {
+  border-color: var(--color-slate);
+  background: color-mix(in srgb, var(--color-slate) 7%, var(--color-white));
+}
+
+.admin-audio-row__pick--off {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-audio-row__pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.admin-audio-row__remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink-faint);
+  cursor: pointer;
+}
+
+.admin-audio-row__remove:hover {
+  background: color-mix(in srgb, var(--color-graphite) 8%, transparent);
+  color: var(--color-graphite);
+}
+
+.admin-audio-row__error {
+  grid-column: 2 / -1;
+  font-size: 0.68rem;
+  color: #b3261e;
+}
+
 /* Audio dropzone */
 
 .admin-dropzone {
