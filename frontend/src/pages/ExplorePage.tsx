@@ -69,11 +69,16 @@ export function ExplorePage() {
       )}
 
       {visibleBooks.length > 0 ? (
-        <div className="app-book-grid app-book-grid--explore">
-          {visibleBooks.map((book) => (
-            <BookTile key={book.id} book={book} />
-          ))}
-        </div>
+        <section aria-labelledby="explore-results-title">
+          <h2 className="visually-hidden" id="explore-results-title">
+            Works in the archive
+          </h2>
+          <div className="app-book-grid app-book-grid--explore">
+            {visibleBooks.map((book) => (
+              <BookTile key={book.id} book={book} />
+            ))}
+          </div>
+        </section>
       ) : (
         <div className="app-empty">
           <SearchX size={28} strokeWidth={1.6} aria-hidden="true" />

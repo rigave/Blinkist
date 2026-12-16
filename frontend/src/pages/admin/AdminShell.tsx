@@ -206,7 +206,7 @@ export function AdminShell() {
                 type="button"
                 className="app-profile__button"
                 aria-expanded={profileOpen}
-                aria-label="Open account menu"
+                aria-label={`${initials || 'A'}, open account menu`}
                 onClick={() => setProfileOpen((value) => !value)}
               >
                 <span>{initials || 'A'}</span>

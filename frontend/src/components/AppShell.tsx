@@ -199,7 +199,7 @@ export function AppShell() {
               type="button"
               className="app-profile__button"
               aria-expanded={profileOpen}
-              aria-label="Open account menu"
+              aria-label={`${initials || 'S'}, open account menu`}
               onClick={() => setProfileOpen((value) => !value)}
             >
               <span>{initials || 'S'}</span>

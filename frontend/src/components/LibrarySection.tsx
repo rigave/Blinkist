@@ -55,7 +55,7 @@ export function LibrarySection() {
               key={book.id}
               style={{ '--book-index': index } as CSSProperties}
             >
-              <Link className="book-card__cover-link" to="/login" aria-label={`Listen to ${book.title}`}>
+              <Link className="book-card__cover-link" to="/login">
                 <div className="book-card__cover">
                   <Cover variant={book.variant} size="lg" title={book.title} author={book.author} theme={book.coverTheme} />
                   <span className="book-card__action">
