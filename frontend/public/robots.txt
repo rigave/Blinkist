@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Signed-in and staff areas are not public pages
+Disallow: /app
+Disallow: /admin
+
+Sitemap: https://blinkist-psi.vercel.app/sitemap.xml
