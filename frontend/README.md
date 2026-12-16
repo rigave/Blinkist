@@ -1,6 +1,6 @@
 # Shruti — frontend
 
-The listener web app and staff console for Shruti, a paid listening archive for history, speeches and teachings.
+The listener web app and staff console for Shruti, MG World's paid listening archive for history, speeches and teachings.
 
 ## Run locally
 
@@ -21,6 +21,8 @@ npm run preview
 
 - Responsive landing page with a split hero, live 15-second audio preview, archive shelf, quotation band, three membership plans and footer.
 - Login screen at `/login` with Google / Apple placeholder buttons in prototype mode, plus email/password (and account creation) when the API is configured.
+- Privacy Policy at `/privacy` and Terms of Use at `/terms`: standalone, responsive legal pages with the same MG World lockup, linked from the footer and the login screen.
+- Brand assets live in `public/brand/` (website logo, app icons, 1200×630 social card); `index.html` points the favicon, Apple touch icon, manifest and Open Graph tags at them.
 - Protected product area at `/app` with a fixed archive rail, search and account menu:
   - `/app` — For you dashboard
   - `/app/today` — Today's free listen with working 15-second preview
@@ -42,7 +44,7 @@ npm run preview
 - Saved works and listening positions sync to `/library` when signed in: saves send immediately, progress is throttled to one write every four seconds, and failures keep the local value with a retry banner in My library. Without an API they persist under `shruti.listening.v1`.
 - Each work carries an ordered chapter list with title, length and a free-preview flag. The work page gates chapters by the signed-in listener's billing tier, not just by `Open` vs preview: `Open` works unlock every chapter, while `Scholar` / `Patron` works open after a matching Razorpay purchase.
 - Membership reads `/billing/summary`, offers the two API plans and opens Razorpay Checkout through `src/lib/razorpay.ts`. The verified result refreshes the tier and payment history. With missing Razorpay keys the page explains the configuration gap instead of failing.
-- The API client (`src/lib/api.ts`) adds a 15-second timeout, maps network failures to readable messages, and raises `shruti:session-expired` on a `401`, which signs the listener out and returns them to `/login`.
+- The API client (`src/lib/api.ts`) adds a 60-second timeout (Render free instances sleep), maps network failures to readable messages, and raises `shruti:session-expired` on a `401`, which signs the listener out and returns them to `/login`.
 - A top-level `ErrorBoundary` keeps a render crash inside the archive chrome instead of a blank page.
 - Generated covers extend the original four bespoke covers. New works pick one of four typographic themes (`src/components/Cover.tsx`).
 - Session lives in `localStorage` (`shruti.session`); with the API enabled it also stores a JWT (`shruti.token`) and restores it through `/auth/me`. Prototype mode keeps the one-field email sign-in and treats the visitor as staff so the console stays reviewable.

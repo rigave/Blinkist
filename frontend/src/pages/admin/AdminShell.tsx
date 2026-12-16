@@ -50,6 +50,15 @@ export function AdminShell() {
     return () => document.body.classList.remove('app-menu-open')
   }, [menuOpen])
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
+
   const logOut = () => {
     signOut()
     navigate('/login', { replace: true })

@@ -214,7 +214,8 @@ export function LoginPage() {
           )}
 
           <p className="auth-terms">
-            By continuing, you agree to our <a href="#terms">Terms</a> and <a href="#privacy">Privacy Policy</a>.
+            By continuing, you agree to our <Link to="/terms">Terms of Use</Link> and{' '}
+            <Link to="/privacy">Privacy Policy</Link>.
           </p>
 
           <p className="auth-secure">

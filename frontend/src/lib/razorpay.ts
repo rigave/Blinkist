@@ -73,7 +73,7 @@ export async function openRazorpayCheckout(order: BillingOrder, email: string) {
       key: order.keyId,
       amount: order.amount,
       currency: order.currency,
-      name: 'Shruti',
+      name: 'Shruti by MG World',
       description: `${order.plan.label} membership`,
       order_id: order.orderId,
       prefill: { email },

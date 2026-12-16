@@ -20,6 +20,7 @@ import { BookDetailPage } from './pages/BookDetailPage'
 import { LibraryPage } from './pages/LibraryPage'
 import { MembershipPage } from './pages/MembershipPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { PrivacyPage, TermsPage } from './pages/LegalPages'
 import {
   HelpPage,
   HighlightsPage,
@@ -51,6 +52,8 @@ export default function App() {
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
 
               <Route element={<ProtectedRoute />}>
                 <Route path="/app" element={<AppShell />}>

@@ -63,6 +63,15 @@ export function AppShell() {
     return () => document.body.classList.remove('app-menu-open')
   }, [menuOpen])
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
+
   const submitSearch = (event: FormEvent) => {
     event.preventDefault()
     const value = query.trim()

@@ -1,6 +1,15 @@
 # Shruti — The listening archive
 
-History, worth hearing. A full-stack audiobook prototype for speeches, memoirs and writings of Dr. B. R. Ambedkar.
+History, worth hearing. MG World's full-stack listening archive of the speeches, memoirs and writings of Dr. B. R. Ambedkar.
+
+## Brand
+
+Shruti is the product; **MG World** is the house mark. The lockup keeps both together — the MG World logo with a small tracked `SHRUTI` label — in the site header, app rail, login screen and footer.
+
+- Logo and app icons: `frontend/public/brand/` (`mg-world.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `og-cover.png`)
+- Favicon: `frontend/public/favicon.svg`; web manifest at `frontend/public/site.webmanifest`
+- Legal pages: `/privacy` and `/terms`, linked from the footer and the login screen
+
 
 ## Projects
 
